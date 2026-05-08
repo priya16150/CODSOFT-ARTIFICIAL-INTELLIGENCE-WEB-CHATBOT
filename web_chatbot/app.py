@@ -22,14 +22,8 @@ else:
     print("✅ Gemini API key loaded")
 
 app = Flask(__name__)
-
-# ---------- GROQ CLIENT ----------
 groq_client = Groq(api_key=GROQ_API_KEY)
-
-# ---------- GEMINI CONFIGURATION ----------
 genai.configure(api_key=GEMINI_API_KEY)
-
-# Lower temperature = less creativity, no hallucinations
 generation_config = {
     "temperature": 0.3,
     "max_output_tokens": 256,
@@ -44,8 +38,7 @@ safety_settings = [
     {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
 ]
 
-# Choose a working model from your earlier list
-MODEL_NAME = "models/gemini-2.5-flash"  # or "models/gemini-2.0-flash"
+MODEL_NAME = "models/gemini-2.5-flash"  
 
 try:
     model = genai.GenerativeModel(
@@ -53,7 +46,6 @@ try:
         generation_config=generation_config,
         safety_settings=safety_settings
     )
-    # Quick test to confirm
     test_response = model.generate_content("Hi")
     if test_response and test_response.text:
         print(f"✅ Gemini model {MODEL_NAME} ready")
@@ -61,7 +53,6 @@ try:
         raise Exception("Empty test response")
 except Exception as e:
     print(f"⚠️ {MODEL_NAME} failed: {e}")
-    # Fallback
     model = genai.GenerativeModel(
         model_name="models/gemini-2.0-flash",
         generation_config=generation_config,
@@ -69,13 +60,11 @@ except Exception as e:
     )
     print("✅ Using fallback: models/gemini-2.0-flash")
 
-# ---------- HELPER FUNCTIONS ----------
 def is_tamil(text):
     """Check if text contains Tamil Unicode characters"""
     tamil_range = range(0x0B80, 0x0BFF)
     return any(ord(c) in tamil_range for c in text)
 
-# ---------- ROUTES ----------
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -87,7 +76,6 @@ def chat():
     if not user_message:
         return jsonify({"error": "Empty message"}), 400
 
-    # Detect language
     if is_tamil(user_message):
         language = "Tamil"
         system_instruction = (
@@ -113,7 +101,6 @@ def chat():
         response = model.generate_content(full_prompt)
         reply = response.text.strip() if response.text else "Sorry, I couldn't respond."
         
-        # Final safety: remove any leftover unusual characters
         reply = reply.replace('*', '').replace('#', '').strip()
         
         return jsonify({"reply": reply})
@@ -134,12 +121,11 @@ def transcribe():
 
     try:
         with open(tmp_path, "rb") as f:
-            # Use 'whisper-large-v3-turbo' – works with Tamil
             transcript = groq_client.audio.transcriptions.create(
                 file=(tmp_path, f.read()),
                 model="whisper-large-v3-turbo",
                 response_format="text",
-                language="ta"  # Explicitly set to Tamil (remove if you want auto)
+                language="ta" 
             )
         os.unlink(tmp_path)
         return jsonify({"text": transcript})
@@ -154,7 +140,6 @@ def synthesize():
     data = request.json
     text = data.get("text", "")
     
-    # Auto-detect language for TTS
     if is_tamil(text):
         lang = "ta"
     else:
